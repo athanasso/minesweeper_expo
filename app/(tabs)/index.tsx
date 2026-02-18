@@ -1,98 +1,233 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import GameHeader from '@/components/GameHeader';
+import MinesweeperCell from '@/components/MinesweeperCell';
+import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
+import { Difficulty, DIFFICULTY_CONFIGS, useMinesweeper } from '@/hooks/useMinesweeper';
+import React, { useCallback, useMemo } from 'react';
+import {
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const MIN_CELL_SIZE = 28;
+const MAX_CELL_SIZE = 40;
+const GRID_PADDING = 4;
 
-export default function HomeScreen() {
+// ─── Inner game (needs theme context) ────────────────────────────────────────
+function MinesweeperGame() {
+  const { theme } = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
+
+  const {
+    grid, status, minesLeft, elapsedTime,
+    difficulty, triggeredMine,
+    revealCell, toggleFlag, chordReveal, resetGame,
+  } = useMinesweeper('beginner');
+
+  const config = DIFFICULTY_CONFIGS[difficulty];
+
+  const cellSize = useMemo(() => {
+    const available = screenWidth - GRID_PADDING * 2 - 16;
+    const computed = Math.floor(available / config.cols);
+    return Math.max(MIN_CELL_SIZE, Math.min(MAX_CELL_SIZE, computed));
+  }, [screenWidth, config.cols]);
+
+  const handlePress = useCallback((row: number, col: number) => {
+    const cell = grid[row]?.[col];
+    if (!cell) return;
+    if (cell.state === 'revealed' && cell.adjacentMines > 0) {
+      chordReveal(row, col);
+    } else {
+      revealCell(row, col);
+    }
+  }, [grid, revealCell, chordReveal]);
+
+  const handleLongPress = useCallback((row: number, col: number) => {
+    toggleFlag(row, col);
+  }, [toggleFlag]);
+
+  const handleChangeDifficulty = useCallback((d: Difficulty) => {
+    resetGame(d);
+  }, [resetGame]);
+
+  const handleReset = useCallback(() => {
+    resetGame();
+  }, [resetGame]);
+
+  const gridWidth = cellSize * config.cols + GRID_PADDING * 2;
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+      <StatusBar
+        barStyle={theme.id === 'win95' || theme.id === 'pastel' ? 'dark-content' : 'light-content'}
+        backgroundColor={theme.titleBarBg}
+      />
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {/* Title bar */}
+      <View style={[styles.titleBar, { backgroundColor: theme.titleBarBg }]}>
+        <Text style={[styles.titleText, { color: theme.titleBarText, fontFamily: theme.fontFamily }]}>
+          💣 Minesweeper
+        </Text>
+      </View>
+
+      {/* Header */}
+      <GameHeader
+        minesLeft={minesLeft}
+        elapsedTime={elapsedTime}
+        status={status}
+        difficulty={difficulty}
+        onReset={handleReset}
+        onChangeDifficulty={handleChangeDifficulty}
+      />
+
+      {/* Board */}
+      <ScrollView
+        style={[styles.scrollView, { backgroundColor: theme.background }]}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator
+          contentContainerStyle={styles.horizontalScrollContent}
+        >
+          {/* Outer bevel */}
+          <View style={[
+            styles.boardOuter,
+            {
+              backgroundColor: theme.boardOuterBg,
+              borderTopColor: theme.boardOuterHighlight,
+              borderLeftColor: theme.boardOuterHighlight,
+              borderBottomColor: theme.boardOuterShadow,
+              borderRightColor: theme.boardOuterShadow,
+            },
+          ]}>
+            {/* Inner bevel */}
+            <View style={[
+              styles.boardInner,
+              {
+                width: gridWidth,
+                padding: GRID_PADDING,
+                backgroundColor: theme.boardInnerBg,
+                borderTopColor: theme.boardInnerHighlight,
+                borderLeftColor: theme.boardInnerHighlight,
+                borderBottomColor: theme.boardInnerShadow,
+                borderRightColor: theme.boardInnerShadow,
+              },
+            ]}>
+              {grid.map((row, rowIndex) => (
+                <View key={rowIndex} style={styles.row}>
+                  {row.map((cell, colIndex) => (
+                    <MinesweeperCell
+                      key={`${rowIndex}-${colIndex}`}
+                      cell={cell}
+                      cellSize={cellSize}
+                      gameStatus={status}
+                      triggeredMine={triggeredMine}
+                      onPress={handlePress}
+                      onLongPress={handleLongPress}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          </View>
+        </ScrollView>
+      </ScrollView>
+
+      {/* Win / Loss banner */}
+      {(status === 'won' || status === 'lost') && (
+        <View style={[styles.statusBanner, { backgroundColor: theme.statusBannerBg }]}>
+          <Text style={[styles.statusText, { color: theme.statusBannerText, fontFamily: theme.fontFamily }]}>
+            {status === 'won' ? '🎉 You Win! 🎉' : '💥 Game Over! 💥'}
+          </Text>
+          <Text style={[styles.statusSubText, { color: theme.statusBannerSubText, fontFamily: theme.fontFamily }]}>
+            {status === 'won' ? `Cleared in ${elapsedTime}s` : 'Better luck next time!'}
+          </Text>
+        </View>
+      )}
+
+      {/* Footer instructions */}
+      <View style={[styles.footer, { backgroundColor: theme.footerBg, borderTopColor: theme.headerBorderColor }]}>
+        <Text style={[styles.footerText, { color: theme.footerText, fontFamily: theme.fontFamily }]}>
+          Tap to reveal  •  Long-press to flag  •  Tap number to chord
+        </Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+// ─── Root export (provides theme context) ────────────────────────────────────
+export default function MinesweeperScreen() {
+  return (
+    <ThemeProvider>
+      <MinesweeperGame />
+    </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  safeArea: { flex: 1 },
+  titleBar: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  titleText: {
+    fontWeight: 'bold',
+    fontSize: 14,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  scrollView: { flex: 1 },
+  scrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  horizontalScrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boardOuter: {
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    padding: 3,
+  },
+  boardInner: {
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+  },
+  row: { flexDirection: 'row' },
+  statusBanner: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    borderTopWidth: 2,
+    borderTopColor: 'rgba(255,255,255,0.15)',
+  },
+  statusText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  statusSubText: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  footer: {
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderTopWidth: 1,
+  },
+  footerText: {
+    fontSize: 11,
   },
 });

@@ -1,50 +1,79 @@
-# Welcome to your Expo app 👋
+# 💣 Minesweeper
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A classic Minesweeper game built with **React Native** and **Expo**, featuring a Windows 95 aesthetic and five switchable visual themes.
 
-## Get started
+## Features
 
-1. Install dependencies
+### Gameplay
+- **Three difficulty levels** — Beginner (9×9, 10 mines), Intermediate (16×16, 40 mines), Expert (16×30, 99 mines)
+- **Safe first click** — mines are placed after the first tap, guaranteeing the clicked cell and all 8 neighbours are mine-free
+- **Flood-fill reveal** — tapping a blank cell automatically reveals all connected blank and numbered cells (iterative stack, no recursion limit)
+- **Chord reveal** — tap a revealed number when the correct number of flags are placed to auto-reveal its remaining neighbours
+- **Flag cycling** — long-press cycles Hidden → 🚩 Flag → ❓ Question → Hidden
+- **Live timer** — starts on first tap, stops on win/loss, caps at 999
+- **Win detection** — auto-flags remaining mines; **Loss detection** — reveals all mines and highlights the triggered cell
 
-   ```bash
-   npm install
-   ```
+### Themes
+Switch between five visual styles using the chip row at the top of the header:
 
-2. Start the app
+| Theme | Description |
+|---|---|
+| 🖥️ **Win 95** | Classic Windows 95 gray with beveled borders and red LCD digits |
+| 🌑 **Dark** | Deep navy/purple with a green LCD and soft pastel number colors |
+| ⚡ **Neon** | Pure black with magenta/cyan accents and glowing numbers |
+| 🌸 **Pastel** | Soft blush pinks and lavender with a warm rose LCD |
+| 📟 **Retro** | Phosphor-green monochrome terminal aesthetic |
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Getting Started
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Open in:
+- **Web** — press `w` or run `npx expo start --web`
+- **Android** — press `a` (emulator) or scan the QR code with Expo Go
+- **iOS** — press `i` (simulator) or scan the QR code with Expo Go
 
-## Learn more
+## Controls
 
-To learn more about developing your project with Expo, look at the following resources:
+| Action | Gesture |
+|---|---|
+| Reveal cell | Tap |
+| Place / cycle flag | Long-press |
+| Chord reveal | Tap a revealed number |
+| New game | Tap the 🙂 button |
+| Change difficulty | Tap Beginner / Intermediate / Expert |
+| Change theme | Tap a theme chip |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Project Structure
 
-## Join the community
+```
+app/
+  (tabs)/
+    index.tsx          # Main game screen
+    _layout.tsx        # Tab layout (tab bar hidden)
+  _layout.tsx          # Root stack layout
 
-Join our community of developers creating universal apps.
+components/
+  MinesweeperCell.tsx  # Individual cell (hidden / revealed / flagged)
+  GameHeader.tsx       # Mine counter, timer, reset button, difficulty & theme pickers
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+constants/
+  themes.ts            # All 5 theme token definitions (50+ typed color tokens each)
+
+contexts/
+  ThemeContext.tsx     # ThemeProvider + useTheme() hook
+
+hooks/
+  useMinesweeper.ts    # All game logic (grid generation, flood-fill, win/loss, timer)
+```
+
+## Tech Stack
+
+- [Expo](https://expo.dev) ~54 / [Expo Router](https://expo.github.io/router) ~6
+- React Native 0.81 with React 19
+- TypeScript — strict mode
+- Functional components + Hooks (`useState`, `useEffect`, `useCallback`, `useMemo`, `useContext`)
+- No third-party game or state-management libraries
